@@ -109,7 +109,8 @@ impl napcore::sys::Sys for RealSys {
         let mut tmp = [0u8; 4096];
         loop {
             let n = unsafe { read(fd, tmp.as_mut_ptr(), tmp.len()) };
-            if n <= 0 { break; }
+            if n == 0 { break; }
+            if n < 0 { unsafe { close(fd); } return None; }
             buf.extend_from_slice(&tmp[..n as usize]);
         }
         unsafe { close(fd); }
