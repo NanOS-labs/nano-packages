@@ -24,17 +24,29 @@ Komendy MVP:
 
 - **Dysk jest zapisywalny w runtime.** Sterownik ext ma pełny zapis: `create`/`mkdir`/`symlink`/
   `unlink`/`write` przez VFS → ext, transakcyjnie przez journal **JBD2**, z htree dir inserts,
-  flush przez `writeSectors`. (`fs/Vfs.cpp`, `fs/ExtFilesystem.h`, `fs/ext/BlockCache.cpp`.)
-  → **Trwała instalacja na `/disks/main` działa i przeżywa reboot.** (Uwaga: `docs/filesystem.md`
-  jest nieaktualny — twierdzi „read-only" — ignorujemy go na rzecz kodu.)
+  flush przez `writeSectors`. Potwierdzone w `docs/filesystem.md` §1+§5 oraz w kodzie
+  (`fs/Vfs.cpp`, `fs/ExtFilesystem.h`, `fs/ext/{BlockCache,ExtAllocator,Journal}.*`).
+  Dysk realny to `AtaBlockDevice` (ATA PIO RW); boot uruchamia `extRwSelftest()` (zapis markera +
+  e2fsck-clean). → **Trwała instalacja na `/disks/main` działa i przeżywa reboot.**
 - **Rust działa w userlandzie.** `rustform` to działająca apka `no_std` (`core`+`alloc`, target
   `user/rust/i686-nanos.json`, `cargo -Z build-std`, staticlib → `mknx` → `.nxe`). `nap` budujemy
   tak samo, ale jako CLI linkowany tylko z `libc.ndl` (bez GUI).
 - **Sieć: BSD sockets** (`socket`/`connect`/...) przez `libc.ndl`; jest działający `wget`.
 - **Sieć QEMU:** gość `10.0.2.15`, brama/host = **`10.0.2.2`** (user-mode NAT). Django na macOS:8000
   jest osiągalny z NanOS pod `http://10.0.2.2:8000` bez dodatkowych forwardów.
-- **Layout instalacji** (`docs/writing-apps.md` §7): `app`→`/apps/<name>/` + symlink w link farm
-  `/bin/<name>.nxe`; narzędzia `sys`→`/nanos/bin/`; biblioteki→`/nanos/lib/<name>.ndl`.
+- **Layout instalacji** (`docs/filesystem.md` §2). **Root jest syntetyczny** — fizyczny dysk jest
+  zamontowany pod **`/disks/main`**, więc realne ścieżki runtime to `/disks/main/...`:
+  - `app` → pliki w `/disks/main/apps/<name>/` + symlink link-farm `/disks/main/bin/<name>.nxe`.
+  - `sys` → `/disks/main/nanos/bin/<name>.nxe`.
+  - `lib` → `/disks/main/nanos/lib/<name>.ndl`.
+  - **Uwaga o symlinku:** sterownik ext rozwiązuje cel symlinku *względem roota własnej partycji*.
+    Build (`Makefile:414`: `symlink /bin/$$p.nxe /apps/$$p/$$p.nxe`) zapisuje target
+    **`/apps/<name>/<name>.nxe`** (bez prefiksu `/disks/main`). `nap` musi użyć **tego samego**
+    formatu targetu, tworząc symlink syscallem pod VFS-ścieżką `/disks/main/bin/<name>.nxe`.
+- **TLS to roadmap, nie teraz.** Plan `docs/superpowers/plans/2026-06-13-tls-ssl-ssh-openssl.md`:
+  FAZA 0 (CSPRNG) zrobiona, ale port OpenSSL + `wget https` (FAZA 1–2) jeszcze nie. Więc repo na
+  czystym HTTP. `http.rs` projektujemy tak, by dało się później dołożyć `libssl.ndl` (poza MVP).
+- **Format `.nxe`/`.ndl`**: referencja `docs/nxe-ndl.md` (wydzielony z writing-apps).
 
 ## 2. Layout repo
 
@@ -115,11 +127,11 @@ Małe, jednofunkcyjne moduły:
 | `json.rs` | mini-parser JSON (obiekty/tablice/string/number) — tyle, ile zwraca serwer | — |
 | `zip.rs` | reader ZIP STORE: znajdź EOCD → iteruj central directory → `(name, off, size)` → kopia (weryfikuj `method==0`) | — |
 | `sha256.rs` | sha256 do weryfikacji integralności pobranego ZIP-a | — |
-| `db.rs` | lokalna baza zainstalowanych: `/nanos/var/nap/installed.json` (`[{name,version,kind,files:[paths],deps:[...]}]`); zapis przez temp + `rename` | nanos.rs, json.rs |
+| `db.rs` | lokalna baza zainstalowanych: `/disks/main/nanos/var/nap/installed.json` (`[{name,version,kind,files:[paths],deps:[...]}]`); zapis przez temp + `rename`; `nap` tworzy `nanos/var/nap/` jeśli brak | nanos.rs, json.rs |
 | `install.rs` | orkiestracja install/remove/upgrade: resolve deps, download, verify, unpack, symlink, db | wszystkie |
 | `lib.rs` | `nap_main`: parsowanie argv → dispatch komend | install.rs, db.rs |
 
-**Config:** baza repo z env `NAP_REPO`, inaczej z `/nanos/config/nap.conf`, domyślnie
+**Config:** baza repo z env `NAP_REPO`, inaczej z `/disks/main/nanos/config/nap.conf`, domyślnie
 `http://10.0.2.2:8000`. DNS niepotrzebny dla domyślnego repo (numeryczny IP); obsługa `host:port`
 przez `getaddrinfo` opcjonalna (poza MVP, jeśli komplikuje).
 
@@ -129,10 +141,11 @@ przez `getaddrinfo` opcjonalna (poza MVP, jeśli komplikuje).
 2. **Rozwiązanie zależności** (DFS, zbiór „in-progress" jako guard na cykle): dla każdej z `deps`,
    jeśli brak w `installed.json` (lub zła wersja) — zainstaluj ją najpierw (rekurencyjnie).
 3. `GET release.url` → cały ZIP **do RAM**; policz sha256 i porównaj z `release.sha256`.
-4. **Rozpakuj wg `kind`** (`mkdir -p` ścieżek):
-   - `app`: pliki → `/apps/doom/<plik>`; potem `symlink /apps/doom/doom.nxe → /bin/doom.nxe`.
-   - `sys`: pliki → `/nanos/bin/<plik>`.
-   - `lib`: pliki → `/nanos/lib/<plik>`.
+4. **Rozpakuj wg `kind`** (tworząc brakujące katalogi `mkdir`):
+   - `app`: pliki → `/disks/main/apps/doom/<plik>`; potem symlink pod VFS-ścieżką
+     `/disks/main/bin/doom.nxe` o treści targetu **`/apps/doom/doom.nxe`** (patrz uwaga w §1).
+   - `sys`: pliki → `/disks/main/nanos/bin/<plik>`.
+   - `lib`: pliki → `/disks/main/nanos/lib/<plik>`.
 5. Dopisz rekord (nazwa, wersja, kind, lista zapisanych ścieżek, deps) do `installed.json`
    (zapis temp + `rename`).
 6. Wypisz potwierdzenie.
