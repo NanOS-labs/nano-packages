@@ -75,9 +75,10 @@ pub fn read_store_zip(buf: &[u8]) -> Result<Vec<Entry>, &'static str> {
         if name_end > buf.len() {
             return Err("zip: truncated data");
         }
-        let name = core::str::from_utf8(&buf[pos + 46..name_end])
-            .map_err(|_| "zip: non-UTF8 filename")?
-            .to_owned();
+        let name = alloc::string::String::from(
+            core::str::from_utf8(&buf[pos + 46..name_end])
+                .map_err(|_| "zip: non-UTF8 filename")?,
+        );
 
         // Advance past this CD entry (fixed block + variable fields).
         pos = name_end
