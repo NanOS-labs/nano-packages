@@ -29,11 +29,12 @@ class Release(models.Model):
         unique_together = [("package", "version")]
 
     def save(self, *args, **kwargs):
-        self.archive.open("rb")
-        data = self.archive.read()
-        self.sha256 = hashlib.sha256(data).hexdigest()
-        self.size = len(data)
-        self.archive.seek(0)
+        if self.archive:            # skip hashing until a file is attached
+            self.archive.open("rb")
+            data = self.archive.read()
+            self.sha256 = hashlib.sha256(data).hexdigest()
+            self.size = len(data)
+            self.archive.seek(0)
         super().save(*args, **kwargs)
 
     def __str__(self):

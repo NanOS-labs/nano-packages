@@ -32,3 +32,10 @@ class ReleaseModelTest(TestCase):
 
     def test_latest_none_when_empty(self):
         self.assertIsNone(Package.objects.create(name="empty").latest())
+
+    def test_save_without_archive_does_not_crash(self):
+        pkg = Package.objects.create(name="noarch", kind="lib")
+        rel = Release.objects.create(package=pkg, version="0.1.0")  # no archive
+        rel.refresh_from_db()
+        self.assertEqual(rel.sha256, "")
+        self.assertEqual(rel.size, 0)
