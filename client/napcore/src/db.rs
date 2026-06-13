@@ -379,4 +379,24 @@ mod tests {
         sys.seed_file(DB_PATH, &[0xFF, 0xFE, 0x00]);
         assert_eq!(load(&sys), alloc::vec![]);
     }
+
+    // -----------------------------------------------------------------------
+    // escape_str — \n, \r, \t characters round-trip (lines 57-59)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn escaping_control_chars_roundtrip() {
+        let sys = FakeSys::new();
+        // Name contains newline, carriage-return, and tab — all must round-trip.
+        let records = alloc::vec![Record {
+            name: "line\nnewline\rtab\t".to_string(),
+            version: "1.0.0".to_string(),
+            kind: "app".to_string(),
+            files: alloc::vec![],
+            deps: alloc::vec![],
+        }];
+        save(&sys, &records).unwrap();
+        let loaded = load(&sys);
+        assert_eq!(loaded[0].name, "line\nnewline\rtab\t");
+    }
 }

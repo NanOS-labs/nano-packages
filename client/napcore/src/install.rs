@@ -520,9 +520,11 @@ mod tests {
         assert!(sys.written("/disks/main/apps/hello/hello.nxe").is_some());
 
         let links = sys.links.borrow();
+        // Pre-format the debug string so the Deref is NOT inside the assert's panic arm.
+        let links_dbg = alloc::format!("{:?}", &*links);
         assert!(links.iter().any(|(tgt, lp)| {
             tgt == "/apps/hello/hello.nxe" && lp == "/disks/main/bin/hello.nxe"
-        }), "expected symlink not found; links = {:?}", *links);
+        }), "expected symlink not found; links = {}", links_dbg);
         drop(links);
 
         assert_eq!(records.len(), 1);
@@ -1148,5 +1150,96 @@ mod tests {
         let out = sys.stdout_str();
         assert!(out.contains("doom  1.2.0  (app)"), "stdout: {:?}", out);
         assert!(out.contains("libz  1.0.0  (lib)"), "stdout: {:?}", out);
+    }
+
+    // -----------------------------------------------------------------------
+    // target: unknown kind falls through to catch-all (line 141)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn target_unknown_kind_falls_through() {
+        // The `_` arm in target(): any kind that isn't "app", "sys", or "lib"
+        let (path, link) = target("data", "mypkg", "mypkg.dat");
+        assert_eq!(path, "/disks/main/apps/mypkg/mypkg.dat");
+        assert!(link.is_none(), "unknown kind must not produce a symlink");
+    }
+
+    // -----------------------------------------------------------------------
+    // parent_dir: root-only path and no-slash path (lines 151, 153)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn parent_dir_single_component() {
+        // rfind('/') returns Some(0) → return "/"
+        assert_eq!(parent_dir("/foo"), "/");
+        assert_eq!(parent_dir("/f"), "/");
+    }
+
+    #[test]
+    fn parent_dir_no_slash() {
+        // rfind('/') returns None → return "."
+        assert_eq!(parent_dir("noslash"), ".");
+        assert_eq!(parent_dir("file.txt"), ".");
+    }
+
+    // -----------------------------------------------------------------------
+    // repo_base: conf file with non-UTF-8 bytes falls through (line 44)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn repo_base_conf_non_utf8_falls_through() {
+        // from_utf8 fails → skip the if-let-Ok block → reach default
+        let sys = FakeSys::new();
+        sys.seed_file("/disks/main/nanos/config/nap.conf", &[0xFF, 0xFE]);
+        assert_eq!(repo_base(&sys), "http://10.0.2.2:8000");
+    }
+
+    // -----------------------------------------------------------------------
+    // install: archive URL without path component (line 209)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn install_archive_url_no_path_component() {
+        // When the archive URL has no '/' after the host, url_path defaults to "/"
+        // (line 209: None => String::from("/")).
+        // FakeSys returns 404 for "/" → "install: archive download failed".
+        let sys = FakeSys::new();
+        let meta_json = concat!(
+            r#"{"name":"pkg","kind":"app","summary":"t","latest":"1.0.0","#,
+            r#""releases":[{"version":"1.0.0","url":"http://10.0.2.2:8000","#,
+            r#""sha256":"aabbcc","size":0,"deps":[]}]}"#
+        );
+        sys.with_response(
+            "/api/v1/packages/pkg/",
+            &http_resp(200, "OK", meta_json.as_bytes()),
+        );
+        // "/" is not registered → FakeSys returns 404
+
+        let mut records = Vec::new();
+        let err = install(&sys, "pkg", None, false, &mut records, &mut Vec::new())
+            .unwrap_err();
+        assert_eq!(err, "install: archive download failed");
+    }
+
+    // -----------------------------------------------------------------------
+    // setup_pkg with multiple deps — exercises deps_str.push(',') (line 439)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn install_pkg_with_two_deps() {
+        // Exercises the `if i > 0 { deps_str.push(','); }` branch in setup_pkg.
+        let sys = FakeSys::new();
+        setup_pkg(&sys, "libfoo", "lib", "1.0.0", &[("libfoo.so", b"FOO")], &[]);
+        setup_pkg(&sys, "libbar", "lib", "1.0.0", &[("libbar.so", b"BAR")], &[]);
+        setup_pkg(
+            &sys, "app", "app", "1.0.0", &[("app.nxe", b"APP")],
+            &["libfoo", "libbar"],  // two deps → second dep uses the comma branch
+        );
+
+        let mut records = Vec::new();
+        install(&sys, "app", None, false, &mut records, &mut Vec::new()).unwrap();
+        assert!(find(&records, "app").is_some());
+        assert!(find(&records, "libfoo").is_some());
+        assert!(find(&records, "libbar").is_some());
     }
 }

@@ -304,6 +304,44 @@ mod tests {
         );
     }
 
+    // -----------------------------------------------------------------------
+    // Additional coverage tests
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn value_unexpected_char() {
+        // Line 89: `_ => Err("unexpected character")` in value()
+        // A bare `@` is not a valid JSON value start.
+        assert!(parse("@").is_err(), "bare @ should be an error");
+        assert!(parse("!").is_err(), "bare ! should be an error");
+    }
+
+    #[test]
+    fn number_invalid_after_minus() {
+        // Line 111: `return Err("invalid number")` when '-' not followed by digit
+        assert!(parse("-").is_err(), "bare minus should error");
+        assert!(parse("-a").is_err(), "minus-alpha should error");
+    }
+
+    #[test]
+    fn number_invalid_after_dot() {
+        // Line 124: `return Err("invalid number")` when '.' not followed by digit
+        assert!(parse("1.a").is_err(), "digit-dot-alpha should error");
+        assert!(parse("1.").is_err(), "digit-dot-eof should error");
+    }
+
+    #[test]
+    fn string_escape_r() {
+        // Line 153: `Some(b'r') => bytes.push(b'\r')` — the \r escape
+        assert_eq!(parse("\"\\r\"").unwrap(), Json::Str("\r".into()));
+    }
+
+    #[test]
+    fn object_unexpected_char_after_value() {
+        // Line 231: `_ => return Err("expected ',' or '}')` in object()
+        assert!(parse("{\"a\":1 ?}").is_err(), "junk after value in object");
+    }
+
     #[test]
     fn errors() {
         // Each input exercises a specific error branch:

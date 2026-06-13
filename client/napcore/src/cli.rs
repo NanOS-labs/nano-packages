@@ -171,10 +171,7 @@ mod tests {
         let sys = FakeSys::new();
         let code = run(&sys, &args(&["nap"]));
         assert_eq!(code, 2);
-        assert!(
-            sys.stderr_str().contains("usage: nap"),
-            "stderr: {:?}", sys.stderr_str()
-        );
+        assert!(sys.stderr_str().contains("usage: nap"), "stderr: {:?}", sys.stderr_str());
     }
 
     #[test]
@@ -194,10 +191,7 @@ mod tests {
         let sys = FakeSys::new();
         let code = run(&sys, &args(&["nap", "list"]));
         assert_eq!(code, 0);
-        assert!(
-            sys.stdout_str().contains("no packages installed"),
-            "stdout: {:?}", sys.stdout_str()
-        );
+        assert!(sys.stdout_str().contains("no packages installed"), "stdout: {:?}", sys.stdout_str());
     }
 
     // -----------------------------------------------------------------------
@@ -224,10 +218,7 @@ mod tests {
         let sys = FakeSys::new();
         let code = run(&sys, &args(&["nap", "install"]));
         assert_eq!(code, 1);
-        assert!(
-            sys.stderr_str().contains("usage: nap install"),
-            "stderr: {:?}", sys.stderr_str()
-        );
+        assert!(sys.stderr_str().contains("usage: nap install"), "stderr: {:?}", sys.stderr_str());
     }
 
     // -----------------------------------------------------------------------
@@ -290,10 +281,7 @@ mod tests {
         let sys = FakeSys::new();
         let code = run(&sys, &args(&["nap", "remove", "x"]));
         assert_eq!(code, 1);
-        assert!(
-            sys.stderr_str().contains("not installed"),
-            "stderr: {:?}", sys.stderr_str()
-        );
+        assert!(sys.stderr_str().contains("not installed"), "stderr: {:?}", sys.stderr_str());
     }
 
     // -----------------------------------------------------------------------
@@ -329,10 +317,7 @@ mod tests {
         let sys = FakeSys::new();
         let code = run(&sys, &args(&["nap", "remove"]));
         assert_eq!(code, 1);
-        assert!(
-            sys.stderr_str().contains("usage: nap remove"),
-            "stderr: {:?}", sys.stderr_str()
-        );
+        assert!(sys.stderr_str().contains("usage: nap remove"), "stderr: {:?}", sys.stderr_str());
     }
 
     // -----------------------------------------------------------------------
@@ -415,10 +400,7 @@ mod tests {
         let sys = FakeSys::new();
         let code = run(&sys, &args(&["nap", "frob"]));
         assert_eq!(code, 1);
-        assert!(
-            sys.stderr_str().contains("nap: unknown command"),
-            "stderr: {:?}", sys.stderr_str()
-        );
+        assert!(sys.stderr_str().contains("nap: unknown command"), "stderr: {:?}", sys.stderr_str());
     }
 
     // -----------------------------------------------------------------------
@@ -431,9 +413,6 @@ mod tests {
         // No response registered → FakeSys returns 404.
         let code = run(&sys, &args(&["nap", "install", "ghost"]));
         assert_eq!(code, 1);
-        assert!(
-            sys.stderr_str().contains("package not found"),
-            "stderr: {:?}", sys.stderr_str()
-        );
+        assert!(sys.stderr_str().contains("package not found"), "stderr: {:?}", sys.stderr_str());
     }
 }
