@@ -319,9 +319,9 @@ pub fn upgrade<S: Sys>(
             .map(|r| r.version.clone())
             .unwrap_or_default();
         if meta.latest != current {
-            install(sys, n, None, true, records, &mut Vec::new())?;
+            install(sys, n, Some(&meta.latest), true, records, &mut alloc::vec::Vec::new())?;
         } else {
-            let msg = alloc::format!("{} up to date\n", n);
+            let msg = alloc::format!("nap: {} up to date\n", n);
             sys.out(msg.as_bytes());
         }
     }
@@ -873,6 +873,8 @@ mod tests {
         );
         // No records persisted
         assert!(records.is_empty());
+        // Symlink for the first file must also have been rolled back
+        assert!(sys.links.borrow().is_empty());
     }
 
     // -----------------------------------------------------------------------
@@ -1053,7 +1055,7 @@ mod tests {
         }];
 
         upgrade(&sys, Some("hello"), &mut records).unwrap();
-        assert!(sys.stdout_str().contains("hello up to date"));
+        assert!(sys.stdout_str().contains("nap: hello up to date"));
         // Still at 1.0.0 — not re-installed
         assert_eq!(find(&records, "hello").unwrap().version, "1.0.0");
     }
@@ -1105,7 +1107,7 @@ mod tests {
         assert_eq!(find(&records, "b").unwrap().version, "1.0.0");
         let out = sys.stdout_str();
         assert!(out.contains("installed a@2.0.0"), "stdout: {:?}", out);
-        assert!(out.contains("b up to date"), "stdout: {:?}", out);
+        assert!(out.contains("nap: b up to date"), "stdout: {:?}", out);
     }
 
     // -----------------------------------------------------------------------
