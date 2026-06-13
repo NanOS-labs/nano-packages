@@ -43,6 +43,8 @@ pub struct FakeSys {
     pub fail_recv: RefCell<bool>,
     /// Paths for which write_file should return an error (for rollback testing in B9).
     pub fail_write_paths: RefCell<Vec<String>>,
+    /// Force symlink to return Err (for rollback testing of symlink failures).
+    pub fail_symlink: RefCell<bool>,
 }
 
 impl FakeSys {
@@ -61,6 +63,7 @@ impl FakeSys {
             fail_send: RefCell::new(false),
             fail_recv: RefCell::new(false),
             fail_write_paths: RefCell::new(Vec::new()),
+            fail_symlink: RefCell::new(false),
         }
     }
 
@@ -133,6 +136,9 @@ impl Sys for FakeSys {
     }
 
     fn symlink(&self, target: &str, linkpath: &str) -> Result<(), &'static str> {
+        if *self.fail_symlink.borrow() {
+            return Err("symlink failed");
+        }
         self.links
             .borrow_mut()
             .push((target.to_string(), linkpath.to_string()));

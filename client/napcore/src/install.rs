@@ -236,7 +236,10 @@ pub fn install<S: Sys>(
         if let Some((linkpath, link_target)) = link_opt {
             mkdirs(sys, "/disks/main/bin");
             sys.unlink(&linkpath); // clear stale symlink
-            sys.symlink(&link_target, &linkpath)?;
+            if let Err(e) = sys.symlink(&link_target, &linkpath) {
+                for p in &written { sys.unlink(p); }
+                return Err(e);
+            }
             written.push(linkpath);
         }
     }
@@ -870,6 +873,37 @@ mod tests {
         );
         // No records persisted
         assert!(records.is_empty());
+    }
+
+    // -----------------------------------------------------------------------
+    // install: symlink failure mid-install → Err + rollback of written file
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn install_symlink_failure_rolls_back() {
+        let sys = FakeSys::new();
+        // A simple app package: write_file will succeed, but symlink will fail.
+        setup_pkg(
+            &sys, "hello", "app", "1.0.0",
+            &[("hello.nxe", b"BINARY")],
+            &[],
+        );
+
+        // Arm the symlink failure BEFORE calling install.
+        *sys.fail_symlink.borrow_mut() = true;
+
+        let mut records = Vec::new();
+        let err = install(&sys, "hello", None, false, &mut records, &mut Vec::new())
+            .unwrap_err();
+        assert_eq!(err, "symlink failed");
+
+        // The file must have been written and then rolled back (unlinked).
+        assert!(
+            sys.written("/disks/main/apps/hello/hello.nxe").is_none(),
+            "rolled-back file must not be present"
+        );
+        // No record persisted.
+        assert!(records.is_empty(), "no record should be saved after rollback");
     }
 
     // -----------------------------------------------------------------------
