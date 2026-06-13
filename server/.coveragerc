@@ -1,0 +1,7 @@
+[run]
+source = registry
+omit = registry/migrations/*, registry/tests/*, registry/apps.py, registry/__init__.py
+
+[report]
+show_missing = True
+fail_under = 100
