@@ -1,0 +1,5 @@
+server/__pycache__/
+*.pyc
+db.sqlite3
+client/target/
+.DS_Store
