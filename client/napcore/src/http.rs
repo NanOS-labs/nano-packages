@@ -1,6 +1,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+#[derive(Debug)]
 pub struct Response {
     pub status: u16,
     pub body: Vec<u8>,
@@ -93,4 +94,5 @@ mod tests {
         raw.extend_from_slice(b"\r\n\r\nx");
         assert!(parse_response(&raw).is_err());
     }
+
 }

@@ -37,6 +37,10 @@ pub struct FakeSys {
     pub stdout: RefCell<Vec<u8>>,
     pub stderr: RefCell<Vec<u8>>,
     pub fail_connect: RefCell<bool>,
+    /// Force sock_send to return -1 (simulates a send error).
+    pub fail_send: RefCell<bool>,
+    /// Force sock_recv to return -1 (simulates a recv error).
+    pub fail_recv: RefCell<bool>,
     /// Paths for which write_file should return an error (for rollback testing in B9).
     pub fail_write_paths: RefCell<Vec<String>>,
 }
@@ -54,6 +58,8 @@ impl FakeSys {
             stdout: RefCell::new(Vec::new()),
             stderr: RefCell::new(Vec::new()),
             fail_connect: RefCell::new(false),
+            fail_send: RefCell::new(false),
+            fail_recv: RefCell::new(false),
             fail_write_paths: RefCell::new(Vec::new()),
         }
     }
@@ -161,6 +167,9 @@ impl Sys for FakeSys {
     }
 
     fn sock_send(&self, fd: i32, buf: &[u8]) -> isize {
+        if *self.fail_send.borrow() {
+            return -1;
+        }
         let mut sockets = self.sockets.borrow_mut();
         let state = match sockets.get_mut(&fd) {
             Some(s) => s,
@@ -195,6 +204,9 @@ impl Sys for FakeSys {
     }
 
     fn sock_recv(&self, fd: i32, buf: &mut [u8]) -> isize {
+        if *self.fail_recv.borrow() {
+            return -1;
+        }
         let mut sockets = self.sockets.borrow_mut();
         let state = match sockets.get_mut(&fd) {
             Some(s) => s,
