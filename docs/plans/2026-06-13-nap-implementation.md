@@ -921,7 +921,7 @@ $(BINFOLDER)nap.nxe: $(DYN_GLUE) $(NAP_LIB) $(BINFOLDER)libc.ndl.a $(BINFOLDER)l
 ### Task D1: Publish a real test package
 
 - [ ] **Step 1:** `mkdir -p /tmp/hellopkg && cp ~/Projects/NanOS/bin/free.nxe /tmp/hellopkg/hello.nxe`
-- [ ] **Step 2:** `cd server && python manage.py migrate && python manage.py pack_bundle /tmp/hellopkg --name hello --version 1.0.0 --kind app --deps "" && python manage.py runserver 0.0.0.0:8000`
+- [ ] **Step 2:** `cd server && python manage.py migrate && python manage.py pack_bundle /tmp/hellopkg hello 1.0.0 --kind app --deps "" && python manage.py runserver 0.0.0.0:8000` (name and version are positional)
 - [ ] **Step 3:** `curl -s http://127.0.0.1:8000/api/v1/packages/hello/ | python -m json.tool` → name=hello, one release, url, 64-char sha256, size>0.
 
 ### Task D2: E2E install on NanOS (QEMU) + persistence
