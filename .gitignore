@@ -3,3 +3,5 @@ server/__pycache__/
 db.sqlite3
 client/target/
 .DS_Store
+server/.venv/
+server/media/
