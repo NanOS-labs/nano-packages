@@ -5,3 +5,9 @@ client/target/
 .DS_Store
 server/.venv/
 server/media/
+server/db.sqlite3
+server/.coverage
+server/media/
+__pycache__/
+*.pyc
+client/target/
